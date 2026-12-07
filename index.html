@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>For Sanjalii — Stargazer Lilies</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: #000000;
+      color: #ffffff;
+      font-family: "Georgia", "Times New Roman", serif;
+      overflow: hidden;
+      padding: 14px;
+    }
+
+    .header {
+      text-align: center;
+      margin-bottom: 10px;
+      z-index: 5;
+    }
+
+    .header h1 {
+      font-size: 1.7rem;
+      letter-spacing: 0.04em;
+      color: #fff5ea;
+    }
+
+    .header p {
+      font-family: system-ui, -apple-system, sans-serif;
+      font-size: 0.88rem;
+      color: #cfbfb0;
+      margin-top: 3px;
+    }
+
+    .stage-wrap {
+      position: relative;
+      width: 500px;
+      max-width: 96vw;
+      height: 580px;
+      max-height: 78vh;
+      border-radius: 14px;
+      overflow: hidden;
+      background: #000000;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .controls {
+      margin-top: 12px;
+      display: flex;
+      gap: 10px;
+      z-index: 5;
+    }
+
+    button {
+      font-family: system-ui, -apple-system, sans-serif;
+      font-size: 0.88rem;
+      font-weight: 600;
+      border: none;
+      border-radius: 999px;
+      padding: 9px 20px;
+      cursor: pointer;
+      transition: transform 0.15s ease, filter 0.15s ease;
+    }
+
+    button:hover {
+      transform: translateY(-1px);
+      filter: brightness(1.08);
+    }
+
+    button:active {
+      transform: translateY(0);
+    }
+
+    .btn-primary {
+      background: #be123c;
+      color: #ffffff;
+    }
+
+    .note-card {
+      position: absolute;
+      left: 50%;
+      top: 44%;
+      transform: translate(-50%, -50%);
+      width: min(86%, 370px);
+      background: rgba(18, 10, 14, 0.94);
+      border: 1.5px solid rgba(251, 113, 133, 0.55);
+      border-radius: 14px;
+      padding: 20px 22px 18px;
+      text-align: center;
+      box-shadow: 0 18px 45px rgba(0, 0, 0, 0.9);
+      display: none;
+      z-index: 10;
+    }
+
+    .note-card.visible {
+      display: block;
+      animation: popIn 0.22s ease-out;
+    }
+
+    @keyframes popIn {
+      from {
+        opacity: 0;
+        transform: translate(-50%, -44%) scale(0.95);
+      }
+      to {
+        opacity: 1;
+        transform: translate(-50%, -50%) scale(1);
+      }
+    }
+
+    .heart-wrap {
+      display: flex;
+      justify-content: center;
+      margin-bottom: 8px;
+    }
+
+    .heart-svg {
+      width: 34px;
+      height: 34px;
+      fill: #f43f5e;
+      filter: drop-shadow(0 0 10px rgba(244, 63, 94, 0.65));
+      animation: pulseHeart 1.25s ease-in-out infinite;
+    }
+
+    @keyframes pulseHeart {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.22); }
+    }
+
+    .note-title {
+      font-size: 1.15rem;
+      color: #fde047;
+      margin-bottom: 8px;
+    }
+
+    .note-body {
+      font-family: system-ui, -apple-system, sans-serif;
+      font-size: 0.94rem;
+      line-height: 1.48;
+      color: #fff1f2;
+      margin-bottom: 14px;
+    }
+
+    .btn-close {
+      background: #be123c;
+      color: #ffffff;
+      padding: 6px 14px;
+      font-size: 0.8rem;
+      border-radius: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>A Bouquet For Sanjalii</h1>
+    <p>click any flower</p>
+  </div>
+
+  <div class="stage-wrap">
+    <canvas id="lilyCanvas" width="500" height="580"></canvas>
+
+    <div class="note-card" id="noteCard">
+      <div class="heart-wrap">
+        <svg class="heart-svg" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
+        </svg>
+      </div>
+      <div class="note-title" id="noteTitle">For Sanjalii</div>
+      <div class="note-body" id="noteBody"></div>
+      <button class="btn-close" id="closeNoteBtn">Close Note</button>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="btn-primary" id="replayBtn">Replay Bloom</button>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("lilyCanvas");
+    const ctx = canvas.getContext("2d");
+    const noteCard = document.getElementById("noteCard");
+    const noteTitle = document.getElementById("noteTitle");
+    const noteBody = document.getElementById("noteBody");
+    const closeNoteBtn = document.getElementById("closeNoteBtn");
+    const replayBtn = document.getElementById("replayBtn");
+
+    const W = canvas.width;
+    const H = canvas.height;
+
+    const lilyBlooms = [
+      {
+        x: 315, y: 245, scale: 1.05, rot: -0.25, delay: 0,
+        title: "Main Stargazer Lily",
+        note: "You stand out with a beauty that stops my whole world. I LOVE U SANJALII"
+      },
+      {
+        x: 205, y: 175, scale: 0.72, rot: -0.55, delay: 14,
+        title: "Upper Crimson Lily",
+        note: "Every thought of you feels bright, vivid, and alive. I LOVE U SANJALII"
+      },
+      {
+        x: 215, y: 425, scale: 0.85, rot: 0.35, delay: 26,
+        title: "Lower Bloom",
+        note: "No matter where the day takes us, my heart is always with you. I LOVE U SANJALII"
+      },
+      {
+        x: 325, y: 120, scale: 0.58, rot: -0.15, delay: 36,
+        title: "Green Lily Bud",
+        note: "Our story keeps growing sweeter with every passing day. I LOVE U SANJALII"
+      },
+      {
+        x: 335, y: 470, scale: 0.62, rot: 0.5, delay: 44,
+        title: "Golden Bud",
+        note: "Forever yours, Sanjalii—today and always. I LOVE U SANJALII"
+      }
+    ];
+
+    let frame = 0;
+    let streaks = [];
+    let sparkles = [];
+    const hitboxes = [];
+
+    function seededRandom(seed) {
+      let s = seed % 2147483647;
+      if (s <= 0) s += 2147483646;
+      return () => {
+        s = (s * 16807) % 2147483647;
+        return (s - 1) / 2147483646;
+      };
+    }
+
+    function initEffects() {
+      const rand = seededRandom(42);
+      streaks = Array.from({ length: 130 }, () => ({
+        x: 110 + rand() * 280,
+        y: 80 + rand() * 440,
+        len: 35 + rand() * 110,
+        vx: (rand() - 0.5) * 0.45,
+        alpha: 0.08 + rand() * 0.28,
+        color: rand() > 0.35 ? "255, 255, 255" : "244, 63, 94"
+      }));
+
+      sparkles = Array.from({ length: 160 }, () => ({
+        x: 100 + rand() * 300,
+        y: 70 + rand() * 460,
+        r: 0.8 + rand() * 1.9,
+        alpha: 0.25 + rand() * 0.75,
+        phase: rand() * Math.PI * 2
+      }));
+    }
+
+    function drawStreaks(progress) {
+      if (progress <= 0.05) return;
+      ctx.save();
+      for (const st of streaks) {
+        const curLen = st.len * Math.min(1, progress * 1.25);
+        const grad = ctx.createLinearGradient(st.x - curLen * 0.5, st.y, st.x + curLen * 0.5, st.y);
+        grad.addColorStop(0, `rgba(${st.color}, 0)`);
+        grad.addColorStop(0.5, `rgba(${st.color}, ${st.alpha * Math.min(1, progress)})`);
+        grad.addColorStop(1, `rgba(${st.color}, 0)`);
+
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(st.x - curLen * 0.5, st.y);
+        ctx.lineTo(st.x + curLen * 0.5, st.y);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function drawStems() {
+      ctx.save();
+      ctx.strokeStyle = "#3f6212";
+      ctx.lineWidth = 5;
+      ctx.lineCap = "round";
+
+      ctx.beginPath();
+      ctx.moveTo(285, 540);
+      ctx.quadraticCurveTo(295, 390, 315, 245);
+      ctx.moveTo(285, 480);
+      ctx.quadraticCurveTo(235, 310, 205, 175);
+      ctx.moveTo(285, 510);
+      ctx.quadraticCurveTo(245, 465, 215, 425);
+      ctx.moveTo(315, 245);
+      ctx.quadraticCurveTo(322, 180, 325, 120);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawBud(bloom, p) {
+      if (p <= 0.02) return;
+      ctx.save();
+      ctx.translate(bloom.x, bloom.y);
+      ctx.rotate(bloom.rot);
+      ctx.scale(p * bloom.scale, p * bloom.scale);
+
+      const isGold = bloom.title === "Golden Bud";
+      const grad = ctx.createLinearGradient(-16, -34, 16, 26);
+      if (isGold) {
+        grad.addColorStop(0, "#ca8a04");
+        grad.addColorStop(0.55, "#eab308");
+        grad.addColorStop(1, "#4d7c0f");
+      } else {
+        grad.addColorStop(0, "#3f6212");
+        grad.addColorStop(0.6, "#65a30d");
+        grad.addColorStop(1, "#1a2e05");
+      }
+
+      ctx.beginPath();
+      ctx.moveTo(0, -34);
+      ctx.bezierCurveTo(20, -14, 18, 16, 0, 28);
+      ctx.bezierCurveTo(-18, 16, -20, -14, 0, -34);
+      ctx.fillStyle = grad;
+      ctx.fill();
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.35)";
+      ctx.lineWidth = 1.1;
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    function drawStargazerLily(bloom, p, sway) {
+      if (p <= 0.02) return;
+      const rand = seededRandom(Math.round(bloom.x * 13 + bloom.y * 7));
+
+      ctx.save();
+      ctx.translate(bloom.x + sway, bloom.y);
+      ctx.rotate(bloom.rot + sway * 0.008);
+      ctx.scale(p * bloom.scale, p * bloom.scale);
+
+      const petalCount = 6;
+      for (let i = 0; i < petalCount; i++) {
+        const angle = (Math.PI * 2 * i) / petalCount;
+        ctx.save();
+        ctx.rotate(angle);
+
+        const len = 82;
+        const wid = 26;
+
+        // Soft glowing rim behind each petal
+        ctx.shadowColor = "rgba(255, 255, 255, 0.45)";
+        ctx.shadowBlur = 10;
+
+        const grad = ctx.createLinearGradient(0, 0, len, 0);
+        grad.addColorStop(0, "#eab308");
+        grad.addColorStop(0.22, "#be123c");
+        grad.addColorStop(0.68, "#e11d48");
+        grad.addColorStop(0.92, "#fda4af");
+        grad.addColorStop(1, "#ffffff");
+
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.bezierCurveTo(len * 0.35, -wid * 1.15, len * 0.82, -wid * 0.72, len, 0);
+        ctx.bezierCurveTo(len * 0.82, wid * 0.72, len * 0.35, wid * 1.15, 0, 0);
+        ctx.fillStyle = grad;
+        ctx.fill();
+
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.75)";
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+
+        // Dark maroon/crimson stargazer speckles along petal
+        for (let s = 0; s < 26; s++) {
+          const sx = 18 + rand() * (len * 0.65);
+          const spread = wid * (1 - sx / (len * 1.15)) * 0.72;
+          const sy = (rand() - 0.5) * 2 * spread;
+          const sr = 0.8 + rand() * 1.7;
+          ctx.fillStyle = `rgba(60, 4, 18, ${0.45 + rand() * 0.45})`;
+          ctx.beginPath();
+          ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // White frosty edge flecks
+        for (let f = 0; f < 14; f++) {
+          const fx = 25 + rand() * (len * 0.7);
+          const fy = (rand() > 0.5 ? 1 : -1) * (wid * 0.55 + rand() * 4);
+          ctx.fillStyle = `rgba(255, 255, 255, ${0.35 + rand() * 0.55})`;
+          ctx.beginPath();
+          ctx.arc(fx, fy, 0.7 + rand() * 1.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.restore();
+      }
+
+      // Curved yellow stamens with dark anthers
+      const stamenCount = 6;
+      for (let i = 0; i < stamenCount; i++) {
+        const ang = (Math.PI * 2 * i) / stamenCount + 0.25;
+        const tipX = Math.cos(ang) * 56;
+        const tipY = Math.sin(ang) * 56;
+        const ctrlX = Math.cos(ang + 0.25) * 32;
+        const ctrlY = Math.sin(ang + 0.25) * 32;
+
+        ctx.strokeStyle = "#facc15";
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.quadraticCurveTo(ctrlX, ctrlY, tipX, tipY);
+        ctx.stroke();
+
+        ctx.save();
+        ctx.translate(tipX, tipY);
+        ctx.rotate(ang + Math.PI / 2);
+        ctx.fillStyle = "#451a03";
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 5.5, 2.4, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Glowing golden-green center
+      ctx.fillStyle = "#fde047";
+      ctx.beginPath();
+      ctx.arc(0, 0, 6.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    function drawSparkles(time) {
+      ctx.save();
+      for (const sp of sparkles) {
+        const pulse = 0.65 + 0.35 * Math.sin(time * 0.05 + sp.phase);
+        ctx.fillStyle = `rgba(255, 255, 255, ${sp.alpha * pulse})`;
+        ctx.beginPath();
+        ctx.arc(sp.x, sp.y, sp.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    function render() {
+      ctx.fillStyle = "#000000";
+      ctx.fillRect(0, 0, W, H);
+
+      hitboxes.length = 0;
+      const overallProgress = Math.min(1, frame / 55);
+
+      drawStreaks(overallProgress);
+      drawStems();
+
+      lilyBlooms.forEach((bloom, idx) => {
+        const elapsed = frame - bloom.delay;
+        const p = elapsed <= 0 ? 0 : Math.min(1, elapsed / 28);
+        const sway = p >= 1 ? Math.sin(frame * 0.03 + idx * 1.1) * 3.5 : 0;
+
+        if (bloom.kind === undefined && bloom.title.includes("Bud")) {
+          drawBud(bloom, p);
+        } else {
+          drawStargazerLily(bloom, p, sway);
+        }
+
+        if (p > 0.15) {
+          hitboxes.push({
+            x: bloom.x + sway,
+            y: bloom.y,
+            r: 58 * bloom.scale * p,
+            bloom
+          });
+        }
+      });
+
+      drawSparkles(frame);
+
+      frame += 1;
+      requestAnimationFrame(render);
+    }
+
+    function openNote(bloom) {
+      noteTitle.textContent = bloom.title;
+      noteBody.textContent = bloom.note;
+      noteCard.classList.add("visible");
+    }
+
+    canvas.addEventListener("click", (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const cx = ((e.clientX - rect.left) / rect.width) * W;
+      const cy = ((e.clientY - rect.top) / rect.height) * H;
+
+      for (let i = hitboxes.length - 1; i >= 0; i--) {
+        const hb = hitboxes[i];
+        const dx = cx - hb.x;
+        const dy = cy - hb.y;
+        if (dx * dx + dy * dy <= hb.r * hb.r) {
+          openNote(hb.bloom);
+          return;
+        }
+      }
+    });
+
+    canvas.addEventListener("mousemove", (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const cx = ((e.clientX - rect.left) / rect.width) * W;
+      const cy = ((e.clientY - rect.top) / rect.height) * H;
+
+      const hovering = hitboxes.some((hb) => {
+        const dx = cx - hb.x;
+        const dy = cy - hb.y;
+        return dx * dx + dy * dy <= hb.r * hb.r;
+      });
+      canvas.style.cursor = hovering ? "pointer" : "default";
+    });
+
+    closeNoteBtn.addEventListener("click", () => {
+      noteCard.classList.remove("visible");
+    });
+
+    replayBtn.addEventListener("click", () => {
+      noteCard.classList.remove("visible");
+      frame = 0;
+    });
+
+    initEffects();
+    render();
+  </script>
+</body>
+</html>
+```[cite: 5]
